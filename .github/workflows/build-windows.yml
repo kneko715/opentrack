@@ -24,9 +24,11 @@ jobs:
           aqt install-qt windows desktop 6.8.1 win64_msvc2022_64 -O C:\Qt -m qtserialport
 
       - name: Download prebuilt OpenCV for Windows
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          Invoke-WebRequest -Uri "https://github.com" -OutFile "C:\opencv.exe"
-          Start-Process -FilePath "C:\opencv.exe" -ArgumentList "-oC:\", "-y" -Wait
+          gh release download 4.10.0 --repo opencv/opencv --pattern "opencv-4.10.0-windows.exe" --dir C:\
+          Start-Process -FilePath "C:\opencv-4.10.0-windows.exe" -ArgumentList "-oC:\", "-y" -Wait
 
       - name: Setup MSVC environment
         uses: ilammy/msvc-dev-cmd@v1
