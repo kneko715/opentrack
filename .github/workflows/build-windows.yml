@@ -3,9 +3,6 @@ name: Build opentrack (Windows)
 on:
   workflow_dispatch:
 
-env:
-  opencv_tag: "4.10.0"
-
 jobs:
   build-windows:
     runs-on: windows-latest
@@ -26,15 +23,12 @@ jobs:
           pip install aqtinstall
           aqt install-qt windows desktop 6.8.1 win64_msvc2022_64 -O C:\Qt -m qtserialport
 
-      - name: Download and place OpenCV where sdk-paths expects it
+      - name: Download and extract prebuilt OpenCV for Windows
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release download 4.10.0 --repo opencv/opencv --pattern "opencv-4.10.0-windows.exe" --dir C:\
           7z x "C:\opencv-4.10.0-windows.exe" -o"C:\" -y
-          $targetDir = "${{ github.workspace }}\artifacts\opencv\4.10.0\windows-x64"
-          New-Item -ItemType Directory -Force -Path $targetDir | Out-Null
-          Move-Item -Path "C:\opencv\build\*" -Destination $targetDir -Force
 
       - name: Setup MSVC environment
         uses: ilammy/msvc-dev-cmd@v1
@@ -42,19 +36,21 @@ jobs:
           arch: x64
 
       - name: Configure & Build with CMake (Ninja)
+        env:
+          GITHUB_ACTIONS: ""
         run: |
           cmake -B build -G "Ninja" `
             -DCMAKE_BUILD_TYPE=RelWithDebInfo `
             -DCMAKE_PREFIX_PATH="C:\Qt\6.8.1\msvc2022_64" `
+            -DOpenCV_DIR="C:\opencv\build" `
+            -DOpenCV_STATIC=OFF `
             -DCMAKE_INSTALL_PREFIX="${{ github.workspace }}\install"
           cmake --build build --target install --parallel
 
-      - name: Bundle Qt dependencies
+      - name: Bundle Qt & OpenCV dependencies
         run: |
           C:\Qt\6.8.1\msvc2022_64\bin\windeployqt.exe "${{ github.workspace }}\install\opentrack.exe"
-          if (Test-Path "${{ github.workspace }}\artifacts\opencv\4.10.0\windows-x64\x64\vc16\bin\opencv_world4100.dll") {
-            Copy-Item "${{ github.workspace }}\artifacts\opencv\4.10.0\windows-x64\x64\vc16\bin\opencv_world4100.dll" -Destination "${{ github.workspace }}\install\"
-          }
+          Copy-Item "C:\opencv\build\x64\vc16\bin\opencv_world4100.dll" -Destination "${{ github.workspace }}\install\"
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
