@@ -38,26 +38,15 @@ jobs:
       - name: Configure & Build with CMake (Ninja)
         run: |
           Remove-Item Env:GITHUB_ACTIONS -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force build -ErrorAction SilentlyContinue
+          Remove-Item "sdk-paths-*.cmake" -ErrorAction SilentlyContinue
+
+          # テンプレート自動生成を防ぎ、OpenCV_DIR だけを指定した設定ファイルを事前作成
+          Set-Content -Path "sdk-paths-runneradmin@MSVC-windows.cmake" -Value 'set(OpenCV_DIR "C:/opencv/build" CACHE PATH "")'
+
           cmake -B build -G "Ninja" `
             -DCMAKE_BUILD_TYPE=RelWithDebInfo `
             -DCMAKE_PREFIX_PATH="C:\Qt\6.8.1\msvc2022_64" `
-            -DOpenCV_DIR="C:\opencv\build" `
-            -DCMAKE_INSTALL_PREFIX="${{ github.workspace }}\install"
-          
-          # 自動生成された sdk-paths から存在しない外部SDKパス（opentrack-depends等）をコメントアウト
-          $sdkFile = Get-ChildItem "sdk-paths-*.cmake" | Select-Object -First 1
-          if ($sdkFile) {
-            (Get-Content $sdkFile.FullName) | ForEach-Object {
-              if ($_ -match 'opentrack-depends|SDK_') { "# $_" } else { $_ }
-            } | Set-Content $sdkFile.FullName
-          }
-          
-          # キャッシュをリセットして再構成・ビルド
-          Remove-Item -Recurse -Force build
-          cmake -B build -G "Ninja" `
-            -DCMAKE_BUILD_TYPE=RelWithDebInfo `
-            -DCMAKE_PREFIX_PATH="C:\Qt\6.8.1\msvc2022_64" `
-            -DOpenCV_DIR="C:\opencv\build" `
             -DCMAKE_INSTALL_PREFIX="${{ github.workspace }}\install"
           cmake --build build --target install --parallel
 
