@@ -23,6 +23,11 @@ jobs:
           pip install aqtinstall
           aqt install-qt windows desktop 6.8.1 win64_msvc2022_64 -O C:\Qt -m qtserialport
 
+      - name: Download prebuilt OpenCV for Windows
+        run: |
+          Invoke-WebRequest -Uri "https://github.com" -OutFile "C:\opencv.exe"
+          Start-Process -FilePath "C:\opencv.exe" -ArgumentList "-oC:\", "-y" -Wait
+
       - name: Setup MSVC environment
         uses: ilammy/msvc-dev-cmd@v1
         with:
@@ -33,12 +38,14 @@ jobs:
           cmake -B build -G "Ninja" `
             -DCMAKE_BUILD_TYPE=RelWithDebInfo `
             -DCMAKE_PREFIX_PATH="C:\Qt\6.8.1\msvc2022_64" `
+            -DOpenCV_DIR="C:\opencv\build" `
             -DCMAKE_INSTALL_PREFIX="${{ github.workspace }}\install"
           cmake --build build --target install --parallel
 
-      - name: Bundle Qt dependencies (windeployqt)
+      - name: Bundle Qt & OpenCV dependencies
         run: |
           C:\Qt\6.8.1\msvc2022_64\bin\windeployqt.exe "${{ github.workspace }}\install\opentrack.exe"
+          Copy-Item "C:\opencv\build\x64\vc16\bin\opencv_world4100.dll" -Destination "${{ github.workspace }}\install\"
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
